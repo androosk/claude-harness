@@ -1,0 +1,30 @@
+# This repo is a CURATED, hand-picked subset of ~/.claude — never a mirror of it.
+# These patterns are belt-and-suspenders against accidentally committing anything
+# sensitive if files are ever copied in wholesale.
+
+# Credentials / secrets
+.credentials.json
+*.credentials.json
+.env
+.env.*
+*.pem
+*.key
+secrets*
+**/config.local.*
+.claude-hooks-config*
+
+# Session state, history, transcripts, caches (personal / client data)
+history.jsonl
+projects/
+sessions/
+session-env/
+debug/
+file-history/
+paste-cache/
+shell-snapshots/
+statsig/
+*.tsbuildinfo
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
