@@ -1,0 +1,138 @@
+{
+  "env": {
+    "CLAUDE_CODE_DISABLE_TERMINAL_TITLE": "1"
+  },
+  "permissions": {
+    "allow": [
+      "Bash(git rev-parse:*)",
+      "Bash(git fetch:*)",
+      "Bash(git diff:*)",
+      "Bash(git diff-tree:*)",
+      "Bash(git merge-base:*)",
+      "Bash(git symbolic-ref:*)",
+      "Bash(git log:*)",
+      "Bash(git status:*)",
+      "Bash(git show:*)",
+      "Bash(git grep:*)",
+      "Bash(git ls-files:*)",
+      "Bash(git ls-tree:*)",
+      "Bash(git cat-file:*)",
+      "Bash(git blame:*)",
+      "Bash(git rev-list:*)",
+      "Bash(git describe:*)",
+      "Bash(git for-each-ref:*)",
+      "Bash(git config --get:*)",
+      "Bash(git remote -v:*)",
+      "Bash(git remote get-url:*)",
+      "Bash(git worktree:*)",
+      "Bash(gh repo view:*)",
+      "Bash(gh pr view:*)",
+      "Bash(gh pr diff:*)",
+      "Bash(gh pr list:*)",
+      "Bash(gh pr checks:*)",
+      "Bash(gh issue view:*)",
+      "Bash(gh search:*)",
+      "Bash(gh api:*)",
+      "Bash(pnpm m ls:*)",
+      "Bash(pnpm --filter:*)",
+      "Bash(pnpm exec:*)",
+      "Bash(npx turbo run:*)",
+      "Bash(rg:*)",
+      "Bash(grep:*)",
+      "Bash(cat:*)",
+      "Bash(head:*)",
+      "Bash(tail:*)",
+      "Bash(wc:*)",
+      "Bash(ls:*)",
+      "Bash(jq:*)",
+      "Bash(base64:*)",
+      "Bash(sort:*)",
+      "Bash(uniq:*)",
+      "Bash(cut:*)",
+      "Bash(tr:*)",
+      "Bash(nl:*)",
+      "Bash(comm:*)",
+      "Bash(diff:*)",
+      "Bash(echo:*)",
+      "Bash(date:*)",
+      "Bash(test -f:*)",
+      "Bash(cd:*)",
+      "Bash(graphify query:*)",
+      "Bash(graphify explain:*)",
+      "Bash(graphify path:*)",
+      "Bash(graphify update:*)",
+      "Bash(python3 ~/.claude/skills/diff-review/blast_radius.py:*)",
+      "Bash(python3 ~/.claude/skills/diff-review/cost_report.py:*)",
+      "Bash(claude -p:*)",
+      "mcp__claude_ai_Atlassian_MCP__getJiraIssue",
+      "mcp__claude_ai_Atlassian_MCP__listJiraIssueComments",
+      "mcp__claude_ai_Atlassian_MCP__getJiraIssueRemoteIssueLinks",
+      "mcp__claude_ai_Atlassian_MCP__searchJiraIssuesUsingJql"
+    ],
+    "deny": [
+      "Bash(sh -c:*)",
+      "Bash(bash -c:*)",
+      "Bash(zsh -c:*)",
+      "Bash(sed -i:*)",
+      "Bash(perl -i:*)",
+      "Bash(git merge:*)",
+      "Bash(git rebase:*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Read|Grep|Glob|LS|NotebookRead",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/.claude/hooks/readonly-autoapprove.py"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/.claude/hooks/deny-rule-explainer.py",
+            "timeout": 10,
+            "statusMessage": "deny-rule explainer"
+          },
+          {
+            "type": "command",
+            "command": "python3 ~/.claude/hooks/worktree-guard.py",
+            "if": "Bash(git *)",
+            "timeout": 10,
+            "statusMessage": "worktree convention guard"
+          },
+          {
+            "type": "command",
+            "command": "python3 ~/.claude/hooks/worktree-guard.py",
+            "if": "Bash(graphify *)",
+            "timeout": 10,
+            "statusMessage": "graphify worktree guard"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/.claude/hooks/comment-narration-check.py",
+            "timeout": 10,
+            "statusMessage": "comment rule check"
+          }
+        ]
+      }
+    ]
+  },
+  "effortLevel": "high",
+  "modelSettings": {
+    "claude-fable-5-2": { "effortLevel": "high" },
+    "claude-opus-5-5": { "effortLevel": "high" }
+  }
+}
