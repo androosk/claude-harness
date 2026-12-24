@@ -13,6 +13,9 @@ secrets*
 **/config.local.*
 .claude-hooks-config*
 
+# The publish check's term list names the things that must never appear here.
+.publish-check-terms
+
 # Session state, history, transcripts, caches (personal / client data)
 history.jsonl
 projects/
@@ -24,6 +27,12 @@ paste-cache/
 shell-snapshots/
 statsig/
 *.tsbuildinfo
+
+# Local editing leftovers
+__pycache__/
+*.pyc
+*.bak
+*.bak-*
 
 # OS / editor junk
 .DS_Store
