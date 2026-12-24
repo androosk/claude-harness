@@ -16,6 +16,7 @@ These are non-negotiable for every review — they're what make the output trust
 **1. Get full context first — from BOTH GitHub and Jira. Never review from memory.**
 - **Code:** ground every claim on the *correct branch* of the actual repo. Some repos use an integration branch (e.g. `develop`) as the review base rather than `main`/`master` — confirm the base per repo, don't assume. **Pull latest before you start** — a local checkout is frequently dozens-to-hundreds of commits behind and will produce false "this doesn't exist / this is net-new" findings. Verify every file path and symbol by opening the code, not from recollection.
 - **Jira:** fetch the ticket's *full* business context. The real requirements usually live in **custom fields (e.g. Expected Outcome, User Story, Acceptance Criteria), not the Description** — the Description is often empty, so a shallow fetch looks like an empty ticket. Then **cross-map the surrounding tickets**: pull the parent epic's children and the ticket's links/siblings (Jira's search endpoint is `/rest/api/3/search/jql`; the legacy `/search` is retired) so you state *real* dependencies and never re-scope work another ticket already owns. Use the Atlassian MCP or a Jira API token. Carry a working map of **both** the repo and the Jira landscape as you work.
+- **Duplicates: the family is NOT the dedup universe — sweep the project's open tickets for the same deliverable before scoping.** Epic children and issue links only catch duplicates someone already noticed and linked. PMs routinely file the same work twice — different epic, different vocabulary, zero links between them — and a review that only walks the family will confidently scope, point, and assign work that is already ticketed, in flight, or merged. It has happened: a ticket was put through review as new build work while another one, the same four work items under a different epic, was already merging the exact symbols; only a reviewer who had personally built the first one caught it. The procedure is Stage 0 below.
 
 **2. Write for the engineer who implements it — easy-read and paste-ready.**
 - Output plain text that pastes cleanly into a Jira field: **no Markdown `#` headers, `---` rules, `|` tables, or backticks** — Jira's editor renders those literally. Use CAPS/Title-case headers, `-` bullets, and `1.` numbered lists (Jira auto-formats those on paste).
@@ -26,8 +27,11 @@ These are non-negotiable for every review — they're what make the output trust
 
 **4. You (the team) are the tech expert — own the "does it exist?" calls, then triage open items by audience.**
 - If a question is answerable from the code, **answer it yourself**. Do not punt "does X exist / where does Y come from / is this already built" back to the user or the PM — the spec's "please confirm from a dev perspective" questions are yours to resolve from the code.
+- **For Salesforce metadata questions, query the index before hand-sweeping the metadata — `tools/sf-index/` (see its README; skip this if your stack has no Salesforce org).** "Can X reference a Lead at all", "is this flow callable from a backend or is it a screen flow", "what creates or updates this object", "what is required on an API insert" are each one search of a TSV rather than an hour across a thousand object files. Two rules when you use it: read `SOURCE.txt` first, because the index is only as fresh as the last metadata pull and a **negative** finding ("nothing references Lead") is only true as of that snapshot; and read `WHAT-CHANGED.md`, which flags org changes that invalidate an earlier review (a flow flipping Active↔Draft, a lookup's `referenceTo` moving). Apex is the code graph's half, not the index's.
 - Sort every remaining open item into three buckets: (a) **resolved from code** — state the answer and move on; (b) **an engineering/user call** — surface it for the user to decide; (c) a **genuine business decision** — escalate to the PM/business as a **blocker**.
 - For the blockers, help the user by producing a **PM-ready question block phrased in BUSINESS terminology** (the domain terms the business actually uses) so the business can answer it — while the dev-facing scope itself stays in tech terms. Keep the two audiences separate: **tech terms for the implementer, business terms for the blocker questions.**
+- **A comment's register follows its ADDRESSEE — the person expected to act on it.** A comment addressed to a PM or business reader is in business language. A comment addressed to engineers is written in ONE register, technical and compact, with no plain-language preamble; "a PM might read the thread later" never changes that. Key it to the ROLE the reader acts in for THIS comment, not their job title: someone who is both an engineer and the ticket's PM gets the technical register when the ask is engineering work (own / size / build a gap) and business language when the ask is a product decision. When one comment genuinely must serve both audiences, the ceiling is ONE plain-summary sentence on top of the technical body — never the same content written twice in two registers.
+- **Comment LENGTH: write for experienced readers — cite, don't teach.** Lead with the finding in 2-3 sentences; one short paragraph per distinct problem; evidence as compact cites (symbol + a one-line behavior claim). Full query text, WHERE clauses, field formulas, verification-coverage logs, and probe provenance do NOT go in comments — they belong in the review doc or the ticket's Description, and the comment states the conclusion and names where the evidence lives. Past ~200 words a comment needs a reason (a formal PM blocker block enumerating several gated decisions qualifies; "being thorough" does not). Auditability means the evidence EXISTS somewhere linkable, not that it is inlined wherever the finding is mentioned.
 
 When an epic says "most of this is already built," the highest-value output is an honest **exists-vs-delta audit**: an ALREADY DONE / DO NOT BUILD list (with cites) is as important as the build list — it stops devs re-writing working code.
 
@@ -44,14 +48,32 @@ If any of the above is missing, ask for it in one message before doing anything 
 
 ## The pipeline
 
-The skill runs in five stages. Stages 2a and 2b run in parallel. Stage 3 runs after both complete. Stage 5 fans out one verifier per produced doc.
+The skill runs a duplicate sweep, then five stages. Stages 2a and 2b run in parallel. Stage 3 runs after both complete. Stage 5 fans out one verifier per produced doc.
 
 ```
-1. Clarification pass  →  user answers / relays to PM  →
+0. Duplicate sweep  →  1. Clarification pass  →  user answers / relays to PM  →
 2a. arch-reviewer        ┐
                          ├→  3. arch-verifier  →  4. Deliverable  →  5. subtask-verifier  →  reconcile fixes  →  hand off
 2b. complexity-scout     ┘                                             (one per doc, parallel)
 ```
+
+### Stage 0: Duplicate sweep
+
+Run this in the main context before spending a clarification pass and three subagents on the ticket.
+
+1. Pull 3–6 distinctive nouns from the ticket: business terms AND their code translations AND synonyms. The duplicate is usually worded in the *other* vocabulary.
+2. Probe every non-Done ticket in the project, one search per noun, light fields only (`summary,status,assignee,parent`): `project = <PROJ> AND statusCategory != Done AND text ~ "<noun>"`. Three gotchas:
+   - **`text ~` may not search custom fields.** A ticket specced only in a User Story or Expected Outcome field is INVISIBLE to it, so pair each probe with `cf[<user story id>] ~ "<noun>" OR cf[<expected outcome id>] ~ "<noun>"`.
+   - `~` is a stemmed whole-word match. Probe short distinctive nouns or phrases, not sentences.
+   - A probe returning 30+ hits is too generic to skim honestly. Tighten the term instead of skimming, and mind the page cap.
+3. Compare the plausible candidates at the DELIVERABLE level (what ships when it's done), not the wording level. Check each candidate's code reality too, by its merged and open PRs' file lists: a duplicate's work can be merged while its ticket still reads To Do.
+4. Act on the result:
+   - **Full overlap** → stop. Report it with cites (ticket keys + PR file lists) and recommend consolidating; never scope it.
+   - **Partial overlap** → scope THIS ticket as the explicit delta, with boundary statements carving out what the other ticket owns. Carry the overlap map (candidate keys + what each owns) into every later stage.
+   - **Overlap riding an open PR** → put the finding on the PR as well as the ticket, once the user approves the comment.
+5. RECORD the sweep in the review output: the probes run + the verdict. A "no overlap" claim is then auditable, and the verifier can re-probe with different terms.
+
+When several tickets are reviewed together, dedup the batch against itself first: two PMs filing the same ask land in the same queue with near-duplicate summaries and no links. Compare the bodies and take only one of the pair into deep review.
 
 ### Stage 1: Clarification pass
 
@@ -83,7 +105,7 @@ Once the user has provided answers, **first compute the workspace snapshot once*
 - **`arch-reviewer`** in full-review mode — produces the primary architectural review
 - **`complexity-scout`** — independently looks for hidden complexity, cross-repo coupling, and whether the ticket should be split into subtasks
 
-Both get: the ticket, the user's clarification answers, the repo paths, and the workspace snapshot. Neither sees the other's output. This is intentional — they should produce findings independently.
+Both get: the ticket, the user's clarification answers, the repo paths, the workspace snapshot, and the Stage 0 duplicate-sweep result (overlap candidates + what each owns, or "no overlap" with the probes run). Neither sees the other's output. This is intentional — they should produce findings independently.
 
 **Workspace snapshot (compute once, reuse through Stage 5).** For each repo in scope that is a pnpm/Turborepo workspace, run these **once** in the main context and capture the output:
 
@@ -97,12 +119,13 @@ Pass this snapshot verbatim into every subagent dispatch from here through Stage
 After both stages 2a and 2b return, dispatch the `arch-verifier` subagent. It gets:
 
 - The ticket and clarification answers (same inputs as stage 2)
+- The Stage 0 duplicate-sweep result (the probes run + the verdict)
 - The `arch-reviewer`'s output
 - The `complexity-scout`'s output
 
 Its job is **adversarial**: find what the reviewer got wrong, what assumptions slipped in, what files or call sites the reviewer didn't check, where the complexity scout over- or under-called scope. It's not there to validate. See `agents/arch-verifier.md`.
 
-The verifier returns a list of corrections, contested claims, and confidence calls.
+The verifier returns a list of corrections, contested claims, and confidence calls. Its brief includes the duplicate sweep: it re-probes the tracker with DIFFERENT terms than Stage 0 used (swap business↔code vocabulary, add synonyms), because vocabulary mismatch is exactly how a duplicate survives the first sweep.
 
 ### Stage 4: Reconcile and produce the deliverable
 
@@ -203,3 +226,4 @@ The leading `...` resolves the package plus all its dependents (e.g. a change to
 - `templates/tech-scope.md` — the primary dev-facing deliverable: the plain-text, Jira-pasteable per-ticket Technical Scope (DEVELOPER WORK block, tech-app terms) + the companion business-terminology PM blocker block
 - `templates/review.md` — output structure for the longer narrative review doc
 - `templates/subtask.md` — output structure for each draft subtask
+- `tools/sf-index/` — optional, for Salesforce orgs: `build_index.py` + README, a searchable TSV index of the declarative metadata (`.object` / `.flow`) that a code graph does not cover. Generated output is gitignored; rebuild it after each metadata pull
