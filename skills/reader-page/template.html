@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<meta name="claude:search" content="{{SEARCH}}">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;family=IBM+Plex+Sans+Condensed:wght@600&amp;display=swap" rel="stylesheet">
+<style>
+:root {
+  /* layout: one 68ch reading column; decisions follow the reading as bordered blocks; the answer bar stays pinned to the bottom */
+  --paper: #f4f6f8;
+  --surface: #ffffff;
+  --ink: #17202a;
+  --muted: #546474;
+  --line: #d3dae2;
+  --accent: #0a6a8f;
+  --accent-ink: #ffffff;
+  --tint: #e2f0f6;
+  --warn: #8a5a00;
+  --display: "IBM Plex Sans Condensed", "Arial Narrow", sans-serif;
+  --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #11161c;
+    --surface: #18202a;
+    --ink: #e4eaf0;
+    --muted: #98a7b6;
+    --line: #2b3642;
+    --accent: #62bbe0;
+    --accent-ink: #0c1a22;
+    --tint: #143140;
+    --warn: #e0b050;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #11161c;
+  --surface: #18202a;
+  --ink: #e4eaf0;
+  --muted: #98a7b6;
+  --line: #2b3642;
+  --accent: #62bbe0;
+  --accent-ink: #0c1a22;
+  --tint: #143140;
+  --warn: #e0b050;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 16px/1.6 var(--body);
+}
+main {
+  max-width: 68ch;
+  margin: 0 auto;
+  padding: 40px 20px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+main > section { display: flex; flex-direction: column; gap: 14px; }
+header { display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid var(--line); padding-bottom: 18px; }
+.meta { margin: 0; color: var(--muted); font: 500 13px/1.4 var(--mono); }
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+h1 { font: 600 34px/1.15 var(--display); letter-spacing: 0.005em; }
+h2 { font: 600 22px/1.25 var(--display); margin-top: 14px; }
+h3 { font: 600 16px/1.35 var(--body); margin-top: 4px; }
+p, ul, ol, blockquote, pre, table { margin: 0; }
+.lede { font-size: 18px; line-height: 1.5; }
+ul, ol { padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
+a { color: var(--accent); }
+code { font: 400 0.9em var(--mono); background: var(--tint); padding: 1px 5px; border-radius: 4px; }
+pre { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; overflow-x: auto; font: 400 13.5px/1.55 var(--mono); }
+pre code { background: none; padding: 0; font-size: inherit; }
+blockquote { border-left: 3px solid var(--accent); padding: 2px 0 2px 14px; color: var(--muted); }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14.5px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+th { color: var(--muted); font-weight: 500; font-size: 13px; }
+
+#decisions { counter-reset: q; gap: 16px; }
+fieldset.q {
+  counter-increment: q;
+  margin: 0;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  padding: 14px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+fieldset.q.done { border-left-color: var(--accent); }
+fieldset.q legend { float: left; width: 100%; padding: 0; font: 600 17px/1.35 var(--body); }
+fieldset.q legend::before { content: counter(q) ". "; color: var(--muted); font-variant-numeric: tabular-nums; }
+fieldset.q legend + * { clear: both; }
+.ctx { color: var(--muted); font-size: 15px; }
+.opt {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 9px 12px;
+  cursor: pointer;
+}
+.opt:hover { border-color: var(--accent); }
+.opt:has(input:checked) { border-color: var(--accent); background: var(--tint); }
+.opt input { margin: 5px 0 0; accent-color: var(--accent); flex: none; }
+.opt small { display: block; color: var(--muted); font-size: 14px; line-height: 1.45; }
+.rec { font: 500 11px/1 var(--mono); text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent); border: 1px solid var(--accent); border-radius: 3px; padding: 2px 5px; margin-left: 6px; white-space: nowrap; }
+.note-label { font-size: 13px; color: var(--muted); }
+textarea {
+  width: 100%;
+  font: 400 15px/1.45 var(--body);
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px 10px;
+  resize: vertical;
+}
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+#answer-bar {
+  position: sticky;
+  bottom: 0;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+#answer-bar[hidden], #decisions[hidden], #copy-fallback[hidden] { display: none; }
+.bar-inner {
+  max-width: 68ch;
+  margin: 0 auto;
+  padding: 10px 20px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+}
+.bar-text { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; }
+#answer-count { font: 500 13px/1.4 var(--mono); }
+#answer-status { font-size: 14px; color: var(--muted); }
+#answer-status[data-tone="ok"] { color: var(--accent); }
+#answer-status[data-tone="warn"] { color: var(--warn); }
+.bar-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+button {
+  font: 500 14px/1 var(--body);
+  padding: 10px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--accent);
+  background: var(--surface);
+  color: var(--accent);
+  cursor: pointer;
+}
+button.primary { background: var(--accent); color: var(--accent-ink); }
+button:disabled { opacity: 0.5; cursor: default; }
+#copy-fallback { flex: 1 1 100%; font: 400 13px/1.45 var(--mono); }
+</style>
+</head>
+<body data-page-id="{{PAGE_ID}}">
+<main>
+  <header>
+    <p class="meta">{{META}}</p>
+    <h1>{{TITLE}}</h1>
+    <p class="lede">{{LEDE}}</p>
+  </header>
+  <section id="reading">
+<!-- CONTENT -->
+  </section>
+  <section id="decisions">
+    <h2>Decisions for you</h2>
+<!-- QUESTIONS -->
+  </section>
+</main>
+<div id="answer-bar">
+  <div class="bar-inner">
+    <div class="bar-text">
+      <span id="answer-count"></span>
+      <span id="answer-status" role="status"></span>
+    </div>
+    <div class="bar-actions">
+      <button type="button" id="copy-answers">Copy answers</button>
+      <button type="button" id="send-answers" class="primary">Send answers to Claude</button>
+    </div>
+    <textarea id="copy-fallback" rows="5" readonly hidden aria-label="Answers as text"></textarea>
+  </div>
+</div>
+<script>
+(function () {
+  var qs = Array.prototype.slice.call(document.querySelectorAll('fieldset[data-q]'));
+  var bar = document.getElementById('answer-bar');
+  var decisions = document.getElementById('decisions');
+  if (!qs.length) { bar.hidden = true; decisions.hidden = true; return; }
+
+  var DOC = 'answers/main';
+  var pageId = document.body.getAttribute('data-page-id') || 'page';
+  var DRAFT = 'reader-page:' + pageId;
+  var statusEl = document.getElementById('answer-status');
+  var countEl = document.getElementById('answer-count');
+  var sendBtn = document.getElementById('send-answers');
+  var copyBtn = document.getElementById('copy-answers');
+  var fallback = document.getElementById('copy-fallback');
+  var touched = false, sending = false, sent = false;
+
+  function read() {
+    var out = {};
+    qs.forEach(function (f) {
+      var boxes = f.querySelectorAll('input[type=checkbox]');
+      var radio = f.querySelector('input[type=radio]:checked');
+      var note = f.querySelector('textarea');
+      var legend = f.querySelector('legend');
+      var choice = boxes.length
+        ? Array.prototype.filter.call(boxes, function (b) { return b.checked; }).map(function (b) { return b.value; })
+        : (radio ? radio.value : '');
+      out[f.getAttribute('data-q')] = {
+        question: legend ? legend.textContent.trim() : '',
+        choice: choice,
+        note: note ? note.value.trim() : ''
+      };
+    });
+    return out;
+  }
+
+  function apply(saved) {
+    if (!saved || typeof saved !== 'object') return;
+    qs.forEach(function (f) {
+      var a = saved[f.getAttribute('data-q')];
+      if (!a) return;
+      var picked = Array.isArray(a.choice) ? a.choice : [a.choice];
+      Array.prototype.forEach.call(f.querySelectorAll('input[type=radio],input[type=checkbox]'), function (i) {
+        i.checked = picked.indexOf(i.value) !== -1;
+      });
+      var note = f.querySelector('textarea');
+      if (note && typeof a.note === 'string') note.value = a.note;
+    });
+  }
+
+  function answered(a) {
+    return (Array.isArray(a.choice) ? a.choice.length > 0 : !!a.choice) || !!a.note;
+  }
+
+  function refresh() {
+    var state = read(), n = 0;
+    qs.forEach(function (f) {
+      var done = answered(state[f.getAttribute('data-q')]);
+      f.classList.toggle('done', done);
+      if (done) n++;
+    });
+    countEl.textContent = n + ' of ' + qs.length + ' answered';
+    return state;
+  }
+
+  function say(text, tone) {
+    statusEl.textContent = text;
+    statusEl.setAttribute('data-tone', tone || '');
+  }
+
+  function saveDraft(state) {
+    try { localStorage.setItem(DRAFT, JSON.stringify({ at: new Date().toISOString(), answers: state })); } catch (e) {}
+  }
+
+  function loadDraft() {
+    try { return JSON.parse(localStorage.getItem(DRAFT) || 'null'); } catch (e) { return null; }
+  }
+
+  function clock(iso) {
+    try { return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; }
+  }
+
+  function asText(state) {
+    var lines = ['Answers: ' + document.title];
+    qs.forEach(function (f, i) {
+      var id = f.getAttribute('data-q');
+      var a = state[id];
+      var choice = Array.isArray(a.choice) ? a.choice.join(', ') : a.choice;
+      var parts = [choice, a.note].filter(Boolean);
+      lines.push((i + 1) + '. [' + id + '] ' + (parts.length ? parts.join(' | ') : '(no answer)'));
+    });
+    return lines.join('\n');
+  }
+
+  var draft = loadDraft();
+  if (draft) apply(draft.answers);
+  refresh();
+
+  var dbReady = Promise.resolve(
+    window.claude && typeof window.claude.use === 'function' ? window.claude.use('db') : null
+  ).catch(function () { return null; });
+
+  dbReady.then(function (db) {
+    if (!db) {
+      sendBtn.disabled = true;
+      say('This view can’t save answers. Use Copy answers and paste them in the terminal.', 'warn');
+      return;
+    }
+    return db.doc(DOC).get().then(function (snap) {
+      if (!snap.exists) return;
+      var d = snap.data() || {};
+      if (d.pageId !== pageId || !d.submittedAt) return;
+      sent = true;
+      if (touched || (draft && draft.at > d.submittedAt)) {
+        say('You have changes since you sent at ' + clock(d.submittedAt) + '. Send again to update.', 'warn');
+        return;
+      }
+      apply(d.answers);
+      refresh();
+      say('Sent at ' + clock(d.submittedAt) + '.', 'ok');
+    });
+  }).catch(function () {});
+
+  document.addEventListener('input', function (e) {
+    if (!e.target.closest || !e.target.closest('fieldset[data-q]')) return;
+    touched = true;
+    saveDraft(refresh());
+    if (sent) say('Changed since you sent. Send again to update.', 'warn');
+  });
+
+  sendBtn.addEventListener('click', function () {
+    if (sending) return;
+    sending = true;
+    sendBtn.disabled = true;
+    say('Sending…');
+    var state = refresh();
+    var at = new Date().toISOString();
+    dbReady.then(function (db) {
+      if (!db) throw new Error('no db');
+      return db.doc(DOC).set({ pageId: pageId, title: document.title, submittedAt: at, answers: state });
+    }).then(function () {
+      sent = true;
+      touched = false;
+      saveDraft(state);
+      say('Sent at ' + clock(at) + '. Tell the session “answered” and it will read them.', 'ok');
+    }, function () {
+      say('Couldn’t send from this view. Use Copy answers and paste them in the terminal.', 'warn');
+    }).then(function () {
+      sending = false;
+      sendBtn.disabled = false;
+    });
+  });
+
+  copyBtn.addEventListener('click', function () {
+    var text = asText(refresh());
+    function done() { say('Copied. Paste it in the terminal.', 'ok'); }
+    function manual() {
+      fallback.hidden = false;
+      fallback.value = text;
+      fallback.focus();
+      fallback.select();
+      say('Copy the text in the box.', 'warn');
+    }
+    try { navigator.clipboard.writeText(text).then(done, manual); } catch (e) { manual(); }
+  });
+})();
+</script>
+</body>
+</html>
