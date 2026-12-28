@@ -83,7 +83,8 @@ The first version of this repo had a `/retro` skill that mined one session for r
 
 - **arch-review** here is my original version plus the parts I added later: the duplicate sweep, the comment register and length rules, and the Salesforce metadata index. The one I use day to day has since become a team-maintained pipeline that is mostly other people's work, so it stays where it lives.
 - **diff-review** also runs headless as a review bot on the team's PRs (a separate deployment, not in this repo). Two things it taught me are already in the skill: cost tracks blast radius and token volume, not diff size, and a cheaper verifier model collapses the adversarial gate.
-- **The code graph is swappable.** `blast_radius.py` reads one `graph.json` schema and does not care what wrote it. I use graphify; I also built a TypeScript-compiler-based extractor that writes the same schema and resolves the barrel re-exports that name matching misses. It is its own project, not part of this repo.
+ - **The code graph is swappable.** `blast_radius.py` reads one `graph.json` schema and does not care what wrote it. I use graphify; I also built a [TypeScript-compiler-based
+extractor](https://github.com/androosk/codegraph) that writes the same schema and resolves the barrel re-exports that name matching misses. It is its own project, not part of this repo.
 
 ## Based on
 
